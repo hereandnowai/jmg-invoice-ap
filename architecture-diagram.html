@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invoice Ingest — System Architecture</title>
+<style>
+  :root {
+    --ground: #F6F3EE;
+    --panel: #FFFFFF;
+    --panel-sunken: #EEEAE2;
+    --ink: #201B15;
+    --ink-soft: #5B5347;
+    --hairline: #D9D2C4;
+    --hairline-strong: #B8AE9B;
+    --accent: #B0632B;
+    --accent-soft: #E8D3BC;
+    --accent-ink: #7A4520;
+    --network: #3E5C6E;
+    --network-soft: #DCE4E7;
+    --network-ink: #2A4353;
+    --warn: #9A6A17;
+    --warn-soft: #F3E3C2;
+    --good: #3F6B47;
+    --good-soft: #DCE9DD;
+    --shadow: 0 1px 2px rgba(32,27,21,0.06), 0 8px 24px -12px rgba(32,27,21,0.18);
+  }
+
+  :root[data-theme="dark"] {
+    --ground: #15181C;
+    --panel: #1D2126;
+    --panel-sunken: #12151A;
+    --ink: #EDE7DC;
+    --ink-soft: #A79E8E;
+    --hairline: #33393F;
+    --hairline-strong: #4A5158;
+    --accent: #D48A4E;
+    --accent-soft: #3A2A1C;
+    --accent-ink: #F0BE8C;
+    --network: #7FA3B8;
+    --network-soft: #1D2D35;
+    --network-ink: #A9C7D6;
+    --warn: #D3A64B;
+    --warn-soft: #35301C;
+    --good: #79A886;
+    --good-soft: #1C2A20;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 12px 32px -14px rgba(0,0,0,0.55);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ground: #15181C;
+      --panel: #1D2126;
+      --panel-sunken: #12151A;
+      --ink: #EDE7DC;
+      --ink-soft: #A79E8E;
+      --hairline: #33393F;
+      --hairline-strong: #4A5158;
+      --accent: #D48A4E;
+      --accent-soft: #3A2A1C;
+      --accent-ink: #F0BE8C;
+      --network: #7FA3B8;
+      --network-soft: #1D2D35;
+      --network-ink: #A9C7D6;
+      --warn: #D3A64B;
+      --warn-soft: #35301C;
+      --good: #79A886;
+      --good-soft: #1C2A20;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 12px 32px -14px rgba(0,0,0,0.55);
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--ink);
+    font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 56px 32px 88px;
+  }
+
+  /* ---------- Header ---------- */
+
+  .masthead {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 24px;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 22px;
+    margin-bottom: 8px;
+  }
+
+  .masthead-left .eyebrow {
+    font-size: 12px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent-ink);
+    font-weight: 600;
+    margin: 0 0 10px;
+  }
+
+  h1 {
+    font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+    font-size: 40px;
+    line-height: 1.08;
+    font-weight: 400;
+    margin: 0 0 8px;
+    text-wrap: balance;
+    letter-spacing: -0.01em;
+  }
+
+  .masthead-left .sub {
+    font-size: 15px;
+    color: var(--ink-soft);
+    margin: 0;
+    max-width: 56ch;
+  }
+
+  .masthead-right {
+    text-align: right;
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    line-height: 1.7;
+    white-space: nowrap;
+  }
+  .masthead-right strong { color: var(--ink); font-weight: 600; }
+
+  /* ---------- Legend ---------- */
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px 32px;
+    padding: 18px 0 30px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--hairline);
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+  .legend-item { display: flex; align-items: center; gap: 9px; }
+  .legend-swatch { width: 13px; height: 13px; border-radius: 3px; flex: none; }
+  .legend-swatch.browser { background: var(--panel); border: 1.5px solid var(--ink); }
+  .legend-swatch.network { background: var(--network-soft); border: 1.5px dashed var(--network); }
+  .legend-swatch.ai { background: var(--accent-soft); border: 1.5px solid var(--accent); }
+  .legend-swatch.persist { background: var(--warn-soft); border: 1.5px solid var(--warn); }
+
+  /* ---------- Section labels ---------- */
+
+  .section-label {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    font-weight: 600;
+    color: var(--ink-soft);
+    margin: 46px 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--hairline);
+  }
+
+  /* ---------- Browser boundary ---------- */
+
+  .boundary {
+    border: 1.5px solid var(--ink);
+    border-radius: 14px;
+    padding: 26px 26px 30px;
+    background: linear-gradient(180deg, var(--panel-sunken), var(--ground) 40px);
+    position: relative;
+  }
+
+  .boundary-tag {
+    position: absolute;
+    top: -13px;
+    left: 22px;
+    background: var(--ink);
+    color: var(--ground);
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 5px;
+  }
+
+  .boundary-note {
+    font-size: 12.5px;
+    color: var(--ink-soft);
+    margin: 6px 0 22px;
+    max-width: 62ch;
+  }
+
+  /* ---------- Pipeline ---------- */
+
+  .pipeline {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0;
+    align-items: stretch;
+  }
+
+  .stage {
+    background: var(--panel);
+    border: 1px solid var(--hairline-strong);
+    border-radius: 10px;
+    padding: 16px 15px 17px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: relative;
+    min-height: 100%;
+  }
+
+  .stage-index {
+    font-family: Georgia, serif;
+    font-variant-numeric: tabular-nums;
+    font-size: 12px;
+    color: var(--accent-ink);
+    font-weight: 700;
+  }
+
+  .stage h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .stage .module {
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-size: 11px;
+    color: var(--accent-ink);
+    background: var(--accent-soft);
+    padding: 2px 6px;
+    border-radius: 4px;
+    display: inline-block;
+    width: fit-content;
+  }
+
+  .stage p {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--ink-soft);
+  }
+
+  .connector {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--hairline-strong);
+    padding: 0 3px;
+  }
+
+  /* branch beneath extraction stage */
+  .branch-wrap {
+    grid-column: 3 / 4;
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .branch {
+    display: flex;
+    gap: 8px;
+    font-size: 11.5px;
+    align-items: flex-start;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--hairline);
+    background: var(--panel);
+  }
+  .branch .dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 4px; flex: none; }
+  .branch.ocr .dot { background: var(--good); }
+  .branch.ai .dot { background: var(--accent); }
+  .branch b { color: var(--ink); }
+  .branch span.desc { color: var(--ink-soft); display: block; }
+
+  /* ---------- External systems row ---------- */
+
+  .externals {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 22px;
+    margin-top: 30px;
+  }
+
+  .ext-card {
+    border: 1.5px dashed var(--network);
+    background: var(--network-soft);
+    border-radius: 12px;
+    padding: 18px 18px 20px;
+    position: relative;
+  }
+
+  .ext-card.optional { border-color: var(--accent); background: var(--accent-soft); }
+
+  .ext-kicker {
+    font-size: 10.5px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: var(--network-ink);
+    margin: 0 0 6px;
+  }
+  .ext-card.optional .ext-kicker { color: var(--accent-ink); }
+
+  .ext-card h4 {
+    margin: 0 0 6px;
+    font-size: 16px;
+    font-family: Georgia, serif;
+    font-weight: 700;
+  }
+
+  .ext-card p {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--ink-soft);
+  }
+
+  .ext-card code {
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-size: 11px;
+    background: var(--panel);
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--hairline);
+  }
+
+  .flow-arrow {
+    text-align: center;
+    color: var(--network-ink);
+    font-size: 11px;
+    margin: 10px 0 -6px;
+    letter-spacing: 0.02em;
+  }
+
+  /* ---------- Data trail strip ---------- */
+
+  .trail {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 12px;
+    margin-top: 18px;
+  }
+  .trail-item {
+    text-align: center;
+    font-size: 11px;
+    color: var(--ink-soft);
+  }
+  .trail-item .shape {
+    font-family: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+    font-size: 11px;
+    color: var(--ink);
+    background: var(--panel);
+    border: 1px solid var(--hairline);
+    border-radius: 7px;
+    padding: 7px 6px;
+    margin-bottom: 6px;
+  }
+
+  /* ---------- Footer grid: guarantees + limitations ---------- */
+
+  .footer-grid {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 28px;
+    margin-top: 8px;
+  }
+
+  .card {
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    padding: 20px 22px 22px;
+    background: var(--panel);
+  }
+
+  .card h4 {
+    margin: 0 0 12px;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+
+  .card ul { margin: 0; padding: 0; list-style: none; }
+  .card li {
+    display: flex;
+    gap: 10px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--ink-soft);
+    padding: 7px 0;
+    border-top: 1px solid var(--hairline);
+  }
+  .card li:first-child { border-top: none; padding-top: 0; }
+  .card li b { color: var(--ink); font-weight: 600; }
+
+  .card.guarantees li::before { content: "✓"; color: var(--good); font-weight: 700; flex: none; }
+  .card.limits li::before { content: "!"; color: var(--warn); font-weight: 700; flex: none; width: 10px; }
+
+  footer {
+    margin-top: 44px;
+    padding-top: 18px;
+    border-top: 1px solid var(--hairline);
+    font-size: 11.5px;
+    color: var(--ink-soft);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  @media (max-width: 880px) {
+    .pipeline { grid-template-columns: 1fr; }
+    .connector { transform: rotate(90deg); padding: 6px 0; }
+    .branch-wrap { grid-column: 1; }
+    .externals { grid-template-columns: 1fr; }
+    .trail { grid-template-columns: 1fr; }
+    .footer-grid { grid-template-columns: 1fr; }
+    .masthead { flex-direction: column; align-items: flex-start; }
+    .masthead-right { text-align: left; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <div class="masthead">
+    <div class="masthead-left">
+      <p class="eyebrow">System Architecture — Client Briefing</p>
+      <h1>Invoice Ingest</h1>
+      <p class="sub">Capture, read, and route supplier invoices into NetSuite — with almost every step running on the device in front of you.</p>
+    </div>
+    <div class="masthead-right">
+      Prepared for <strong>Jain Metal Group</strong><br>
+      Product <strong>jmg-invoice-ap</strong><br>
+      10 July 2026
+    </div>
+  </div>
+
+  <div class="legend">
+    <div class="legend-item"><span class="legend-swatch browser"></span>Runs on-device, no network call</div>
+    <div class="legend-item"><span class="legend-swatch network"></span>Leaves the browser — required</div>
+    <div class="legend-item"><span class="legend-swatch ai"></span>Leaves the browser — optional (AI)</div>
+    <div class="legend-item"><span class="legend-swatch persist"></span>Stored only in the browser (localStorage)</div>
+  </div>
+
+  <div class="section-label">Pipeline</div>
+
+  <div class="boundary">
+    <span class="boundary-tag">Browser — React SPA, no backend</span>
+    <p class="boundary-note">Every stage below executes on the user's own device. The app ships as static files and can be hosted anywhere — there is no application server sitting between the browser and the outside world.</p>
+
+    <div class="pipeline">
+      <div class="stage">
+        <span class="stage-index">01</span>
+        <h3>Capture</h3>
+        <span class="module">CaptureUpload.tsx</span>
+        <p>Drag-and-drop, file picker, or device camera. Accepts photo, PDF, scanned PDF, JPG, PNG, HEIC.</p>
+      </div>
+      <div class="connector">→</div>
+      <div class="stage">
+        <span class="stage-index">02</span>
+        <h3>Preprocess</h3>
+        <span class="module">fileProcessing.ts</span>
+        <p>HEIC→JPEG via heic2any. PDFs opened with pdfjs-dist; text-layer PDFs read directly, scanned pages rasterized to canvas.</p>
+      </div>
+      <div class="connector">→</div>
+      <div class="stage">
+        <span class="stage-index">03</span>
+        <h3>Extract fields</h3>
+        <span class="module">ocr.ts · invoiceParser.ts</span>
+        <p>Two extraction paths, branch shown below — one always on-device, one optional and AI-assisted.</p>
+      </div>
+      <div class="connector">→</div>
+      <div class="stage">
+        <span class="stage-index">04</span>
+        <h3>Review</h3>
+        <span class="module">ReviewForm.tsx</span>
+        <p>Every extracted field is editable. Low-confidence values are flagged <em>needs-review</em> before anything is submitted.</p>
+      </div>
+      <div class="connector">→</div>
+      <div class="stage">
+        <span class="stage-index">05</span>
+        <h3>Submit</h3>
+        <span class="module">erp/ErpAdapter.ts</span>
+        <p>Adapter pattern: Mock (default, simulates locally) or NetSuite (posts to a proxy you host), swappable per session.</p>
+      </div>
+
+      <div class="branch-wrap">
+        <div class="branch ocr">
+          <span class="dot"></span>
+          <div><b>Default — OCR, on-device.</b><span class="desc">tesseract.js reads the image locally; invoiceParser.ts applies regex heuristics for vendor, dates, totals, line items. No data leaves the browser.</span></div>
+        </div>
+        <div class="branch ai">
+          <span class="dot"></span>
+          <div><b>Optional — AI-assisted, via local Ollama.</b><span class="desc">aiExtraction.ts / aiInsights.ts send the image to a vision model (gemma3:12b) for structured extraction plus risk &amp; GL-account insights tuned for a metals-recycling vendor base.</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section-label">What leaves the device</div>
+
+  <div class="externals">
+    <div class="ext-card optional">
+      <p class="ext-kicker">Optional · your network</p>
+      <h4>Local AI — Ollama</h4>
+      <p>A vision-capable LLM (<code>gemma3:12b</code>) running on a machine you control, reached at <code>localhost:11434</code>. Powers smarter field extraction and a controller-style risk summary. If it's offline, the app falls back to OCR — nothing breaks.</p>
+    </div>
+    <div class="ext-card">
+      <p class="ext-kicker">Required for live ERP · your infrastructure</p>
+      <h4>Backend proxy (yours to host)</h4>
+      <p>NetSuite's REST API needs OAuth1 request-signing with secrets that can never sit in a browser. This app never talks to NetSuite directly — it posts a vendor-bill payload to a small proxy endpoint you build and host, which performs the signed call.</p>
+    </div>
+    <div class="ext-card">
+      <p class="ext-kicker">Third party · reached only by your proxy</p>
+      <h4>NetSuite</h4>
+      <p>The vendor bill is created via NetSuite's <code>/record/v1/vendorBill</code> endpoint, called exclusively by your proxy — the browser never holds NetSuite credentials.</p>
+    </div>
+  </div>
+
+  <div class="flow-arrow">proxy authenticates the browser client (Bearer key) → signs and calls NetSuite on its behalf → returns an internal id</div>
+
+  <div class="section-label">Document, transformed</div>
+
+  <div class="trail">
+    <div class="trail-item"><div class="shape">image / PDF</div>captured file</div>
+    <div class="trail-item"><div class="shape">plain text</div>OCR or PDF text layer</div>
+    <div class="trail-item"><div class="shape">ParsedInvoice</div>structured JSON</div>
+    <div class="trail-item"><div class="shape">edited JSON</div>reviewed by a human</div>
+    <div class="trail-item"><div class="shape">vendor-bill payload</div>sent to the proxy</div>
+  </div>
+
+  <div class="section-label">Standing behind it</div>
+
+  <div class="footer-grid">
+    <div class="card guarantees">
+      <h4>Architectural guarantees</h4>
+      <ul>
+        <li><b>No application server to breach.</b> The app is static files; there's no backend process holding invoice data.</li>
+        <li><b>NetSuite secrets never reach the browser.</b> OAuth1 signing happens only inside your proxy, on your infrastructure.</li>
+        <li><b>AI extraction is opt-in.</b> Ollama runs on hardware you control; nothing is sent to a third-party AI vendor.</li>
+        <li><b>A human reviews every field</b> before submission — nothing is posted to your ERP unattended.</li>
+      </ul>
+    </div>
+    <div class="card limits">
+      <h4>Current limitations</h4>
+      <ul>
+        <li><b>No persistence beyond localStorage.</b> Invoice history is in-memory and clears on refresh; only ERP/AI settings survive.</li>
+        <li><b>No auth or multi-user support</b> yet — this is a single-operator tool today.</li>
+        <li><b>Regex extraction is a first pass.</b> Unusual layouts need manual correction; a document-AI provider could raise the ceiling.</li>
+        <li><b>Live NetSuite submission is inert until your proxy exists</b> — the mock ERP exercises the full flow in the meantime.</li>
+      </ul>
+    </div>
+  </div>
+
+  <footer>
+    <span>Invoice Ingest — system architecture overview</span>
+    <span>Source: README.md &amp; src/ — jmg-invoice-ap</span>
+  </footer>
+
+</div>
+
+</body>
+</html>

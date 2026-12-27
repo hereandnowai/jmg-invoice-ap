@@ -1,0 +1,240 @@
+:root {
+  /* Neutrals — cool paper + ink */
+  --paper: #edf0ea;
+  --panel: #ffffff;
+  --panel-2: #f8faf6;
+  --ink: #101b23;
+  --ink-2: #17262f;
+  --text: #3b4650;
+  --text-muted: #77828d;
+  --text-faint: #9aa4ad;
+  --hairline: #e0e4dd;
+  --hairline-strong: #ccd2c9;
+
+  /* Ledger teal accent */
+  --accent: #0e6e62;
+  --accent-hover: #0a574d;
+  --accent-soft: #e2efec;
+  --accent-ring: rgba(14, 110, 98, 0.28);
+
+  /* Status */
+  --posted: #1f7a4d;
+  --posted-soft: #e3f1e8;
+  --review: #a26a12;
+  --review-soft: #f6ecd8;
+  --danger: #b23c34;
+  --danger-soft: #f7e4e2;
+  --processing: #3a5f7d;
+  --processing-soft: #e4edf3;
+
+  --shadow-sm: 0 1px 2px rgba(16, 27, 35, 0.06);
+  --shadow-md: 0 4px 16px rgba(16, 27, 35, 0.10);
+  --shadow-lg: 0 18px 48px rgba(16, 27, 35, 0.18);
+
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  --radius: 8px;
+  --radius-lg: 12px;
+
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--paper);
+  color-scheme: light dark;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0c1319;
+    --panel: #121c24;
+    --panel-2: #16222b;
+    --ink: #0a1116;
+    --ink-2: #0f1a21;
+    --text: #c2ccd4;
+    --text-muted: #7e8b96;
+    --text-faint: #5f6b75;
+    --hairline: #22303a;
+    --hairline-strong: #2c3c47;
+
+    --accent: #2fa694;
+    --accent-hover: #3bb9a5;
+    --accent-soft: #123029;
+    --accent-ring: rgba(47, 166, 148, 0.3);
+
+    --posted: #45b57e;
+    --posted-soft: #12291d;
+    --review: #d19a3f;
+    --review-soft: #2c2314;
+    --danger: #dd6a60;
+    --danger-soft: #2e1917;
+    --processing: #6fa0c4;
+    --processing-soft: #142430;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 4px 16px rgba(0, 0, 0, 0.45);
+    --shadow-lg: 0 18px 48px rgba(0, 0, 0, 0.55);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  color: var(--ink);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+@media (prefers-color-scheme: dark) {
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--text);
+  }
+}
+
+p {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  padding: 8px 14px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 500;
+  transition: background 0.14s ease, border-color 0.14s ease, opacity 0.14s ease;
+}
+
+button:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button.secondary {
+  background: var(--panel);
+  color: var(--text);
+  border-color: var(--hairline-strong);
+}
+
+button.secondary:hover:not(:disabled) {
+  background: var(--panel-2);
+  border-color: var(--text-faint);
+}
+
+button.ghost {
+  background: transparent;
+  color: var(--text-muted);
+  border-color: transparent;
+  padding: 6px 8px;
+}
+
+button.ghost:hover:not(:disabled) {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+button.link {
+  background: none;
+  border: none;
+  color: var(--accent);
+  padding: 2px 0;
+  font-weight: 500;
+}
+
+button.link:hover:not(:disabled) {
+  background: none;
+  text-decoration: underline;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius);
+  padding: 8px 10px;
+  width: 100%;
+}
+
+@media (prefers-color-scheme: dark) {
+  input,
+  textarea,
+  select {
+    color: var(--text);
+  }
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+/* Utility: eyebrow / data label */
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--hairline-strong);
+  border-radius: 10px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
